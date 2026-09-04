@@ -1,4 +1,4 @@
-title: Naveen Raj
+title: Naveen Raj Subramanian
 description: >-
   AI Engineering | Building an AI-native products focused on
   enterprise integration, RAG systems, and applied LLM solutions.
@@ -13,7 +13,7 @@ theme: minima
 minima:
   skin: dark               # try "classic", "dark", "solarized" etc.
   social_links:
-    - { platform: linkedin, user_url: "https://linkedin.com/in/your-profile" }   # update this
+    - { platform: linkedin, user_url: "https://www.linkedin.com/in/naveen-raj-s-a7aa7254/" }   # update this
     - { platform: github,   user_url: "https://github.com/nrajmec" }
 
 plugins:
