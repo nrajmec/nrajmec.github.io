@@ -5,7 +5,7 @@ layout: default
   <header class="post-head">
     <p class="kicker">Applied AI &middot; Quality inspection</p>
     <h1>{{ page.title | escape }}</h1>
-    <p class="meta"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%b %-d, %Y" }}</time> &middot; {{ site.author }} &middot; {{ content | number_of_words | divided_by: 200 | plus: 1 }} min read</p>
+    <p class="meta"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%b %-d, %Y" }}</time>{% if page.updated %} &middot; Updated {{ page.updated | date: "%-d %b %Y" }}{% endif %} &middot; {{ site.author }} &middot; {{ content | number_of_words | divided_by: 200 | plus: 1 }} min read</p>
   </header>
   <div class="post-body">
     {{ content }}
