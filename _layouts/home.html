@@ -1,0 +1,17 @@
+---
+layout: default
+---
+<section class="hero">
+  <h1>{{ site.title | escape }}</h1>
+  <p>{{ site.description | strip_html | normalize_whitespace }}</p>
+</section>
+<h2 class="section-title">Posts</h2>
+<ul class="post-list">
+  {% for post in site.posts %}
+  <li>
+    <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time>
+    <a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
+    <p>{{ post.description | escape }}</p>
+  </li>
+  {% endfor %}
+</ul>
