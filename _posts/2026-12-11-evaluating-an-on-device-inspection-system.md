@@ -39,7 +39,7 @@ I benchmarked six scoring approaches, from a fast image-embedding comparison to 
 
 Two things stood out:
 
-- Matching each image against a memory of good ones, using features from a self-supervised vision model, gave the best accuracy (about 0.85 AUROC on average with 100 good images). Patch-level methods came close, and lighter embedding methods were the fastest.
+- A patch-level method built on a self-supervised vision model, comparing each region of an image with a memory of good parts, gave the best accuracy (about 0.85 AUROC on average with 100 good images). Other patch-level methods came close, and lighter embedding methods were the fastest.
 - Even the best approach let a large share of bad parts through when I insisted on rejecting no good ones. On unaligned whole-image photos, accuracy alone was not enough.
 
 That second finding changed the design. If a scorer cannot be perfect, the system should **say when it is unsure**.
