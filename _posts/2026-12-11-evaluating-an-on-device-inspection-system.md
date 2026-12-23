@@ -2,7 +2,7 @@
 layout: post
 title: "Measuring before building: an on-device visual inspection system"
 date: 2026-12-11
-updated: 2026-12-22
+updated: 2026-12-23
 description: How I approached a local-only quality inspection project by deciding how to evaluate it first, and what a first test with real parts showed.
 ---
 
@@ -69,19 +69,114 @@ What I saw on roughly twenty parts, some good and some with bends and scratches:
 - **One defect barely failed.** A bent part landed only just inside the rejection range, and a good part sat closer to rejection than it did. So the two ranges overlap in a narrow band, and moving the line cannot fix both cases. This is the uncomfortable number I expected from the benchmark work, now seen on real parts.
 - **The picture matters as much as the model.** The heat map showed the system reacting to the background around the part, not only the part. A tighter region and more varied good examples are the first fixes to try.
 
+### The washer test in pictures
+
+Here is what the station saw. Each pair is the camera crop and the heat map, with the score and the label I gave the part afterwards. Red on the heat map is where the system thinks the part differs most from what it learned.
+
+<img src="{{ '/assets/img/washer-gallery.jpg' | relative_url }}" alt="Three good washers and three defective washers (notch, bent, scratch) with heat maps and scores" style="width:100%;max-width:800px">
+
+And as a short clip of all 26 parts in the order I tested them (good, bent, scratched, notched, one double-defect):
+
+<video controls muted playsinline preload="metadata" style="width:100%;max-width:800px"><source src="{{ '/assets/video/washer-test.mp4' | relative_url }}" type="video/mp4"></video>
+
+Scored after the fact against my own labels (11 good, 13 defective), the ranking quality is high: **AUROC about 0.96 to 0.98**, with good parts scoring 0.16 to 0.33 and defects 0.24 to 0.55. A threshold of 0.33 would have given precision 1.00, recall 0.85 and F1 0.92 on these parts. The caveat matters more than the number: that threshold was chosen after seeing the scores, on only 24 parts, so this is encouraging, not proof. The Kaggle runs below use a proper protocol.
+
 What I have not done yet is a blind test, where the true answer is hidden until the end and the system is scored on parts it has never seen. These results come from a small, informal run with limits set from only a few labelled parts, so I treat them as direction, not as a measured result.
+
+## Step 6: stress-test it on public datasets with ground truth
+
+The washer test is small and mine. To check the system is reliable beyond my desk, I ran it on four small Kaggle datasets that have ground-truth labels, chosen to be as different from each other as possible. I kept them small on purpose, because everything here runs on an ordinary CPU laptop.
+
+| Dataset | Why I picked it |
+|---|---|
+| **Magnetic tile surface defects** (5 defect types) | A fine, uniform texture with subtle defects such as cracks and blowholes. |
+| **Casting product** (pump impeller, OK vs defective) | One discrete part, shot top-down like the washers. The closest match to a real line. |
+| **NEU steel surface** (6 defect types) | No "good" class at all, so it tests whether the system can tell defect *types* apart from a few examples. |
+| **Brain MRI** (normal vs tumour) | Medical imaging, which I had only said I *expected* to work. A research check of the method, not a diagnostic tool. |
+
+**Protocol.** The system learns from N good photos only (N = 5, 10 or 25) and never sees a defect. The reject threshold comes from 20 *separate* good photos (their 95th percentile), never from the test set. The test set is balanced, 100 good and 100 defective, so accuracy has a 50% chance baseline. Each setting ran with two random seeds, and the table shows the mean. Latency is the scoring time per image on this CPU-only laptop.
+
+| Dataset | Good photos learned | AUROC | Precision | Recall | F1 | Accuracy | Time per image |
+|---|---|---|---|---|---|---|---|
+| Magnetic tile | 5 | 0.83 | 0.86 | 0.58 | 0.68 | 0.74 | 270 ms |
+| | 25 | 0.85 | 0.89 | 0.57 | 0.68 | 0.75 | 284 ms |
+| Casting | 5 | 0.85 | 0.79 | 0.63 | 0.70 | 0.73 | 258 ms |
+| | 25 | 0.93 | 0.92 | 0.57 | 0.67 | 0.75 | 273 ms |
+| Brain MRI | 5 | 0.71 | 0.86 | 0.08 | 0.13 | 0.52 | 251 ms |
+| | 25 | 0.90 | 0.87 | 0.24 | 0.36 | 0.60 | 283 ms |
+
+What this says, plainly:
+
+- **Ranking is good, decisions are cautious.** AUROC of 0.85 to 0.93 on the two industrial sets means defects usually score higher than good parts. But with a threshold set from only a few good photos, the system rejects only what is clearly off. Precision is high (about 0.9 at 25 photos): when it rejects, it is usually right. Recall is about 0.57: it still lets close to half the defects through. On a real line that is the "escapes" number I said matters most, and it is not good enough yet. A looser threshold trades false alarms for fewer escapes, and the review band exists for exactly that.
+- **More good photos helped, with diminishing returns.** Casting improved from 0.85 to 0.93 AUROC between 5 and 25 photos. Magnetic tile barely moved (0.83 to 0.85), which fits its defects being very small against a busy texture.
+- **Subtle defects are the weak spot.** On the tiles, recall by type at 25 photos was 0.68 for fray, 0.60 for break, 0.55 for blowhole, 0.52 for uneven and 0.50 for crack.
+- **Medical imaging: not yet.** AUROC reached 0.90 at 25 normal scans, and the heat map often lands right on the tumour (see below). But recall was only 0.24: at a threshold that does not flag normal scans, three quarters of tumours were missed. I would not call that reliable, and it confirms that "learn normal, flag different" alone is not enough for medicine. Normal brain scans vary a lot between patients and scanners, and 25 examples cannot cover that. This is a method check, not a clinical claim.
+- **Speed is fine for a station.** About 260 to 290 ms per image on a CPU-only laptop, with no GPU, so a few parts per second.
+
+### What the system saw
+
+Each gallery shows, for one run at 25 good photos, defects it caught, defects it missed, false alarms, and good parts it passed. Red on the heat map marks where the part differs most from the good examples.
+
+**Magnetic tile.** The large frays and blowholes light up clearly. The missed ones are faint cracks and breaks.
+
+<img src="{{ '/assets/img/magnetic_tile-gallery.jpg' | relative_url }}" alt="Magnetic tile: defects caught and missed, false alarms, good tiles passed" style="width:100%;max-width:840px">
+
+<video controls muted playsinline preload="metadata" style="width:100%;max-width:800px"><source src="{{ '/assets/video/magnetic_tile.mp4' | relative_url }}" type="video/mp4"></video>
+
+**Casting.** The part is easy to see, and the system learned its normal appearance quickly.
+
+<img src="{{ '/assets/img/casting-gallery.jpg' | relative_url }}" alt="Casting product: defects caught and missed, false alarms, good parts passed" style="width:100%;max-width:840px">
+
+<video controls muted playsinline preload="metadata" style="width:100%;max-width:800px"><source src="{{ '/assets/video/casting.mp4' | relative_url }}" type="video/mp4"></video>
+
+**Brain MRI** (normal scans are shown as "good"). In the cases it caught, the heat map sits on the tumour. In the missed ones, it often highlighted the right area but scored just under the threshold. The false alarms were unusual views of normal brains.
+
+<img src="{{ '/assets/img/brain_mri-gallery.jpg' | relative_url }}" alt="Brain MRI: tumours caught and missed, false alarms, normal scans passed" style="width:100%;max-width:840px">
+
+<video controls muted playsinline preload="metadata" style="width:100%;max-width:800px"><source src="{{ '/assets/video/brain_mri.mp4' | relative_url }}" type="video/mp4"></video>
+
+## Step 7: what if you show it a few examples of each class?
+
+Learning only from good parts is the safest start, but on the field a person can often show the system a few examples of *each* thing they care about. So I tested that too: a handful of labelled examples per class, and every new image is assigned to the nearest class.
+
+**Where it works: visibly different classes.** On NEU steel (six defect types), showing **one** example per class gave 81% accuracy, **three** gave 91%, and **ten** gave **97%**, with macro precision, recall and F1 all about 0.97. At ten examples, every defect type scored an F1 of at least 0.94 (rolled-in scale 1.00, patches 0.99). It took about 185 ms per image. I also compared the robot's CLIP embedding with a DINOv2 embedding: DINOv2 was clearly better at every size (91% against 78% at three examples per class).
+
+<video controls muted playsinline preload="metadata" style="width:100%;max-width:800px"><source src="{{ '/assets/video/neu.mp4' | relative_url }}" type="video/mp4"></video>
+
+**Where it does not: tiny local defects.** Good versus defective with a few examples of each, using the same whole-image comparison, reached only 59% on tiles and 69% on castings at ten examples per class, and 71% on brain MRI (up from 58% at one example, but far from clinical). A whole-image embedding cannot see a hairline crack. The patch-level memory from Step 6 is better at that.
+
+The lesson I take from this is that no single method fits every task. Coarse, visible categories (a defect *type*, ripe or damaged, big or small) suit a few labelled examples. Small local defects suit patch-level memory of good parts. A practical system should choose, or combine, the right tool for each task.
+
+## Step 8: teach it by voice
+
+The last piece answers a limit I kept running into: "good or bad" is only one kind of question. A fruit grader wants *ripe*, *damaged*, *big*, *small*. So I added a separate mode where you show something and say what it is: "this is ripe and big". Speech recognition runs on the device; the sentence is parsed into labels; and the photo is stored in the same local vector memory with those labels. There is no training run, because teaching is one insert.
+
+Two details matter. First, labels come from whatever words I use, and similar words are folded into one, so "ripe" and "ripened" end up as the same label instead of splitting the memory. Second, when a new item looks like nothing that was taught, it says "I don't know this one" rather than guessing.
+
+To check it before trusting it, I taught it NEU steel defects with six different ways of phrasing the sentence, then tested on parts it had not seen (and on casting photos, which it should not recognise). Speech recognition was not part of this run; the sentences were fed in as text.
+
+| Examples taught per class | Accuracy on unseen steel images | Foreign images correctly called unknown |
+|---|---|---|
+| 1 | 66% | 30 of 30 |
+| 3 | 86% | 30 of 30 |
+| 10 | 96% | 30 of 30 |
+
+Teaching one example took about 0.4 to 1 second, and recognising one image about 190 ms. The limits are the ones from Step 7: it suits visibly different categories, not hairline defects, and a misheard word becomes its own label, so the page shows what it heard after every teach and lets me delete the example.
 
 ## What I learned
 
 1. **Evaluation design is part of the design.** Choosing "escapes at zero false rejects" early kept me from being impressed by a flattering average.
 2. **Report the uncomfortable number.** The review rate told me more about readiness than accuracy did.
 3. **Keep experiments cheap and isolated.** Per-experiment isolation and offloading training saved days.
-4. **Protect what already works.** A parallel application, plus checks that the original code is unchanged, made it safe to move fast.
+4. **Test on data you did not collect.** My own washers looked good (AUROC about 0.97). Public datasets with labels showed the honest picture: strong ranking, cautious recall, and a clear weakness on subtle and medical images.
+5. **Protect what already works.** A parallel application, plus checks that the original code is unchanged, made it safe to move fast.
 
 ## What comes next
 
 1. A blind test on real parts, with a tighter region and more good examples, reporting escapes and false rejects the same way as before.
-2. A lab test with a conveyor belt, using a Raspberry Pi.
-3. Porting to an industrial-grade system such as an NVIDIA Jetson Orin, with several cameras, for monitoring a factory floor towards Industry 4.0.
+2. **Test teach-by-voice on a real task with a real microphone.** Step 8 is built and measured on steel defects with text standing in for speech. Next is a fruit-style test with a person speaking and several attributes at once (ripe, big). The idea is close to what industrial "few-shot" platforms promise: describe the task and show two or three images to get a working inspector, then re-teach it in minutes when the product changes.
+3. Choosing the right method per task automatically (patch memory for small defects, few-shot classes for coarse categories), and setting thresholds so fewer defects escape.
+4. A lab test with a conveyor belt, using a Raspberry Pi.
+5. Porting to an industrial-grade system such as an NVIDIA Jetson Orin, with several cameras, for monitoring a factory floor towards Industry 4.0.
 
-I will measure each step the same way before claiming anything. Because the system learns from a few good examples and needs no cloud model, I also expect it can extend beyond factory parts to other kinds of imaging, such as medical imaging. That is an expectation only, and I will not claim it until it is tested.
+I will measure each step the same way before claiming anything. I had expected the approach might extend to other kinds of imaging, such as medical imaging. Step 6 tested that on brain MRI: the ranking was reasonable and the heat maps often found the tumour, but most tumours still passed at a safe threshold, so it is not reliable, and nothing here is a clinical claim.
