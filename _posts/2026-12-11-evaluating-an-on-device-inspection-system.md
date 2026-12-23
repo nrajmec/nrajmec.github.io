@@ -170,13 +170,3 @@ Teaching one example took about 0.4 to 1 second, and recognising one image about
 3. **Keep experiments cheap and isolated.** Per-experiment isolation and offloading training saved days.
 4. **Test on data you did not collect.** My own washers looked good (AUROC about 0.97). Public datasets with labels showed the honest picture: strong ranking, cautious recall, and a clear weakness on subtle and medical images.
 5. **Protect what already works.** A parallel application, plus checks that the original code is unchanged, made it safe to move fast.
-
-## What comes next
-
-1. A blind test on real parts, with a tighter region and more good examples, reporting escapes and false rejects the same way as before.
-2. **Test teach-by-voice on a real task with a real microphone.** Step 8 is built and measured on steel defects with text standing in for speech. Next is a fruit-style test with a person speaking and several attributes at once (ripe, big). The idea is close to what industrial "few-shot" platforms promise: describe the task and show two or three images to get a working inspector, then re-teach it in minutes when the product changes.
-3. Choosing the right method per task automatically (patch memory for small defects, few-shot classes for coarse categories), and setting thresholds so fewer defects escape.
-4. A lab test with a conveyor belt, using a Raspberry Pi.
-5. Porting to an industrial-grade system such as an NVIDIA Jetson Orin, with several cameras, for monitoring a factory floor towards Industry 4.0.
-
-I will measure each step the same way before claiming anything. I had expected the approach might extend to other kinds of imaging, such as medical imaging. Step 6 tested that on brain MRI: the ranking was reasonable and the heat maps often found the tumour, but most tumours still passed at a safe threshold, so it is not reliable, and nothing here is a clinical claim.
